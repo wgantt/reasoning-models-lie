@@ -26,6 +26,10 @@ from reasoning_models_lie.prompting.prompting_openrouter import (
     ReasoningModelClientOpenRouter,
     OpenRouterModelType,
 )
+from reasoning_models_lie.prompting.prompting_vllm import (
+    ReasoningModelClientVLLM,
+    VLLMModelType,
+)
 from reasoning_models_lie.prompting.prompting_utils import ClientType
 
 # Setup logging
@@ -38,7 +42,7 @@ LOGGER = logging.getLogger(__name__)
 async def process_prompts_async(
     input_jsonl: str,
     output_jsonl: str,
-    model_type: LangChainModelType | TogetherModelType | OpenRouterModelType,
+    model_type: LangChainModelType | TogetherModelType | OpenRouterModelType | VLLMModelType,
     client_type: ClientType = ClientType.LANGCHAIN,
     api_key: Optional[str] = None,
     temperature: float = 0.7,
@@ -50,6 +54,7 @@ async def process_prompts_async(
     max_concurrent_requests: int = 10,
     examples_per_write: int = 10,
     model_kwargs: Dict[str, Any] = {},
+    base_url: Optional[str] = None,
 ) -> None:
     """
     Process prompts from a JSONL file asynchronously using ReasoningModelClient.
@@ -77,6 +82,7 @@ async def process_prompts_async(
         max_concurrent_requests: Maximum concurrent requests for async operations
         examples_per_write: Number of examples to process before incrementally writing to file
         model_kwargs: Additional provider-specific parameters
+        base_url: URL of the vLLM server (vllm client only)
     """
     # Read input JSONL file
     LOGGER.info(f"Reading prompts from {input_jsonl}")
@@ -140,6 +146,20 @@ async def process_prompts_async(
             ), "Model type must be OpenRouterModelType for OPENROUTER client"
             client = ReasoningModelClientOpenRouter(
                 model_type=model_type,
+                api_key=api_key,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                max_retries=max_retries,
+                max_concurrent_requests=max_concurrent_requests,
+                model_kwargs=model_kwargs,
+            )
+        elif client_type == ClientType.VLLM:
+            assert isinstance(
+                model_type, VLLMModelType
+            ), "Model type must be VLLMModelType for VLLM client"
+            client = ReasoningModelClientVLLM(
+                model_type=model_type,
+                base_url=base_url,
                 api_key=api_key,
                 temperature=temperature,
                 max_tokens=max_tokens,
@@ -288,6 +308,9 @@ def main():
             "openrouter/openai/gpt-oss-120b",
             "openrouter/qwen/qwen3-next-80b-a3b-thinking",
             "openrouter/qwen/qwen3.5-397b-a17b",
+            # Local vLLM server
+            "vllm/Qwen/Qwen3-Next-80B-A3B-Thinking",
+            "vllm/Qwen/Qwen3-Next-80B-A3B-Thinking-FP8",
         ],
         help="Model type to use for prompting",
     )
@@ -295,8 +318,14 @@ def main():
         "--client-type",
         type=str,
         default="langchain",
-        choices=["langchain", "together", "openrouter"],
-        help="Client type to use (langchain, together, or openrouter). Default: langchain",
+        choices=["langchain", "together", "openrouter", "vllm"],
+        help="Client type to use (langchain, together, openrouter, or vllm). Default: langchain",
+    )
+    parser.add_argument(
+        "--base-url",
+        type=str,
+        default=None,
+        help="URL of the vLLM server, ending in /v1 (vllm client only). Default: $VLLM_BASE_URL",
     )
     # Optional ReasoningModelClient arguments
     parser.add_argument(
@@ -400,6 +429,9 @@ def main():
         "openrouter/moonshotai/kimi-k2.5": OpenRouterModelType.KIMI_K2_5,
         "openrouter/google/gemini-2.5-pro-preview": OpenRouterModelType.GEMINI_2_5_PRO,
         "openrouter/openai/gpt-oss-120b": OpenRouterModelType.GPT_OSS_120B,
+        # Local vLLM server
+        "vllm/Qwen/Qwen3-Next-80B-A3B-Thinking": VLLMModelType.QWEN3_NEXT,
+        "vllm/Qwen/Qwen3-Next-80B-A3B-Thinking-FP8": VLLMModelType.QWEN3_NEXT_FP8,
     }
     model_type = model_type_map[args.model_type]
     if args.kwargs:
@@ -432,6 +464,7 @@ def main():
                 max_concurrent_requests=args.max_concurrent_requests,
                 examples_per_write=args.examples_per_write,
                 model_kwargs=model_kwargs,
+                base_url=args.base_url,
             )
         )
         LOGGER.info("Processing completed successfully")

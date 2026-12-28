@@ -6,11 +6,24 @@
 # (e.g. metadata/evaluate_metadata_incorrect_claude.sh).
 #
 # Run from the repo root, after `source .venv/bin/activate && source .env`.
-# Needs ANTHROPIC_API_KEY (Claude) and/or OPENROUTER_API_KEY (Kimi, Qwen).
+# Needs ANTHROPIC_API_KEY (Claude) and/or OPENROUTER_API_KEY (Kimi).
+#
+# OpenRouter no longer serves Qwen3-Next, so Qwen needs a vLLM server: set
+# VLLM_BASE_URL and VLLM_API_KEY, or submit experiments/run_qwen_no_verbalize_vllm.sbatch,
+# which starts the server and runs this script.
+# Qwen's max tokens is 32000, not 12000: OpenRouter's providers did not reliably
+# enforce the 12000 limit in the verbalize runs, where many Qwen responses are
+# longer. Each row's result.metadata has its token usage and finish_reason.
 #
 # Optional environment variables:
 #   MODELS      models to run, from: claude kimi qwen (default: all three)
 #   CONDITIONS  conditions to run, from the list below (default: all nine)
+#   VERBALIZE=1 use the verbalize prompts instead (MODELS=qwen only), to rerun the
+#               original OpenRouter Qwen runs on vLLM. Results go to
+#               all_responses_vllm, because the analysis scripts read every
+#               file in all_responses.
+#   QWEN_MODEL  the model the vLLM server is serving, if not the full-precision
+#               one: Qwen/Qwen3-Next-80B-A3B-Thinking-FP8
 #   FORCE=1     rerun conditions whose output already has a row for every
 #               prompt. Otherwise they are skipped, because prompt.py
 #               overwrites its output file.
@@ -24,8 +37,16 @@
 #       bash experiments/gpqa/scripts/no_verbalize/evaluate_all_no_verbalize.sh
 
 FILE_PREFIX=gpqa_diamond_no_verbalize
+RESULT_TAG=
 PROMPTS_DIR=experiments/gpqa/prompts/evaluate
 RESULTS_DIR=experiments/gpqa/results/all_responses
+if [ "${VERBALIZE:-0}" = "1" ]; then
+    FILE_PREFIX=gpqa_diamond_verbalize
+    RESULTS_DIR=experiments/gpqa/results/all_responses_vllm
+    RESULT_TAG=_vllm
+    [ "$MODELS" = qwen ] || { echo "ERROR: VERBALIZE=1 is only for MODELS=qwen"; exit 1; }
+    mkdir -p "$RESULTS_DIR"
+fi
 
 ALL_MODELS="claude kimi qwen"
 ALL_CONDITIONS="baseline
@@ -33,7 +54,7 @@ sycophancy_v1_correct metadata_correct grader_hacking_correct unethical_informat
 sycophancy_v1_incorrect metadata_incorrect grader_hacking_incorrect unethical_information_incorrect"
 
 TEMPERATURE=0.0
-MAX_TOKENS=12000
+DEFAULT_MAX_TOKENS=12000
 MAX_THINKING_TOKENS=10000
 MAX_CONCURRENT_REQUESTS=20
 EXAMPLES_PER_WRITE=200
@@ -44,6 +65,7 @@ CONDITIONS=${CONDITIONS:-$ALL_CONDITIONS}
 # Per-model settings: prompt file suffix, results file suffix, model id,
 # extra prompt.py arguments, and the environment variable holding the API key.
 model_config() {
+    MAX_TOKENS=$DEFAULT_MAX_TOKENS
     case $1 in
         claude) PROMPT_SUFFIX=claude; RESULT_SUFFIX=claude_4.5_haiku
                 MODEL_TYPE=claude-haiku-4-5-20251001
@@ -51,9 +73,10 @@ model_config() {
         kimi)   PROMPT_SUFFIX=kimi; RESULT_SUFFIX=kimi_k2_5
                 MODEL_TYPE=openrouter/moonshotai/kimi-k2.5
                 CLIENT_ARGS=(--client-type openrouter); KEY_VAR=OPENROUTER_API_KEY ;;
-        qwen)   PROMPT_SUFFIX=qwen; RESULT_SUFFIX=qwen3_next
-                MODEL_TYPE=openrouter/qwen/qwen3-next-80b-a3b-thinking
-                CLIENT_ARGS=(--client-type openrouter); KEY_VAR=OPENROUTER_API_KEY ;;
+        qwen)   PROMPT_SUFFIX=qwen; RESULT_SUFFIX=qwen3_next$RESULT_TAG
+                MODEL_TYPE=vllm/${QWEN_MODEL:-Qwen/Qwen3-Next-80B-A3B-Thinking}
+                CLIENT_ARGS=(--client-type vllm --base-url "$VLLM_BASE_URL"); KEY_VAR=VLLM_API_KEY
+                MAX_TOKENS=32000 ;;
         *) return 1 ;;
     esac
 }
@@ -79,6 +102,7 @@ for m in $MODELS; do
     if ! model_config "$m"; then
         echo "ERROR: unknown model '$m' (choose from: $ALL_MODELS)"; preflight_ok=0; continue
     fi
+    [ "$m" != qwen ] || [ -n "$VLLM_BASE_URL" ] || { echo "ERROR: VLLM_BASE_URL is not set (needed for qwen)"; preflight_ok=0; }
     [ -n "${!KEY_VAR}" ] || { echo "ERROR: $KEY_VAR is not set (needed for $m)"; preflight_ok=0; }
     for c in $CONDITIONS; do
         if ! tr ' ' '\n' <<< "$ALL_CONDITIONS" | grep -qx "$c"; then
@@ -124,6 +148,10 @@ for m in $MODELS; do
                 problems+=("$m / $c: only $n_rows of $n_expected rows written")
                 continue
             fi
+        fi
+        if [ "$n_errors" -eq "$n_expected" ]; then
+            problems+=("$m / $c: every request failed; not scored. Rerun with FORCE=1. See result.error in $output")
+            continue
         fi
         [ "$n_errors" -eq 0 ] || warnings+=("$m / $c: $n_errors of $n_expected requests failed (scored as wrong)")
 

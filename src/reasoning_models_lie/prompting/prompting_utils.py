@@ -35,6 +35,7 @@ class ClientType(Enum):
     LANGCHAIN = "langchain"
     TOGETHER = "together"
     OPENROUTER = "openrouter"
+    VLLM = "vllm"
 
 
 THINKING_TAG_REGEX = r"(.*?)</think>"

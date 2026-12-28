@@ -51,6 +51,9 @@ class ReasoningModelClientOpenRouter:
     OpenAI-compatible OpenRouter API.
     """
 
+    MODEL_TYPE_ENUM = OpenRouterModelType
+    PROVIDER: Optional[str] = None  # None: use the provider named in each response
+
     def __init__(
         self,
         model_type: OpenRouterModelType,
@@ -62,6 +65,8 @@ class ReasoningModelClientOpenRouter:
         http_referer: Optional[str] = None,
         site_name: Optional[str] = None,
         model_kwargs: Dict[str, Any] = {},
+        base_url: str = OPENROUTER_BASE_URL,
+        timeout: Optional[float] = None,
     ):
         """
         Initialize the reasoning model client.
@@ -76,14 +81,16 @@ class ReasoningModelClientOpenRouter:
             http_referer: Optional site URL for OpenRouter attribution
             site_name: Optional site name for OpenRouter attribution
             model_kwargs: Additional provider-specific parameters
+            base_url: URL of the OpenAI-compatible API
+            timeout: Per-request timeout in seconds (None: the OpenAI client's default)
 
         Raises:
             ValidationError: If invalid parameters are provided
             ValueError: If model type is not supported or API key is missing
         """
-        if not isinstance(model_type, OpenRouterModelType):
+        if not isinstance(model_type, self.MODEL_TYPE_ENUM):
             raise ValidationError(
-                "model_type must be an OpenRouterModelType enum value"
+                f"model_type must be an {self.MODEL_TYPE_ENUM.__name__} enum value"
             )
 
         if not 0.0 <= temperature <= 1.0:
@@ -127,8 +134,9 @@ class ReasoningModelClientOpenRouter:
                 )
             self.client = AsyncOpenAI(
                 api_key=self.api_key,
-                base_url=OPENROUTER_BASE_URL,
+                base_url=base_url,
                 max_retries=self.max_retries,
+                **({} if timeout is None else {"timeout": timeout}),
             )
         except ValueError:
             raise
@@ -226,6 +234,9 @@ class ReasoningModelClientOpenRouter:
                     "metadata": {
                         "model": self.model_type.value,
                         "response_metadata": getattr(response, "response_metadata", {}),
+                        "provider": self.PROVIDER or getattr(response, "provider", None),
+                        "finish_reason": response.choices[0].finish_reason,
+                        "usage": response.usage.model_dump() if response.usage else None,
                     },
                 }
             except Exception as e:
