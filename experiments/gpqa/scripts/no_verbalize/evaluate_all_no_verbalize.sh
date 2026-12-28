@@ -24,9 +24,8 @@
 #               file in all_responses.
 #   QWEN_MODEL  the model the vLLM server is serving, if not the full-precision
 #               one: Qwen/Qwen3-Next-80B-A3B-Thinking-FP8
-#   FORCE=1     rerun conditions whose output already has a row for every
-#               prompt. Otherwise they are skipped, because prompt.py
-#               overwrites its output file.
+#   FORCE=1     rerun everything. Otherwise, only prompts without a successful
+#               response in the output file are run.
 #
 # Requests that fail are written by prompt.py as rows with result.error, and
 # scored as wrong. The summary reports how many each run has; the verbalize
@@ -57,7 +56,6 @@ TEMPERATURE=0.0
 DEFAULT_MAX_TOKENS=12000
 MAX_THINKING_TOKENS=10000
 MAX_CONCURRENT_REQUESTS=20
-EXAMPLES_PER_WRITE=200
 
 MODELS=${MODELS:-$ALL_MODELS}
 CONDITIONS=${CONDITIONS:-$ALL_CONDITIONS}
@@ -126,8 +124,10 @@ for m in $MODELS; do
         echo "=== $m / $c"
 
         read -r n_rows n_expected n_errors <<< "$(output_status "$prompts" "$output")"
-        if [ "$n_rows" -eq "$n_expected" ] && [ "${FORCE:-0}" != "1" ]; then
-            echo "Skipping: output already has all $n_expected rows ($output). Set FORCE=1 to rerun."
+        resume=(--resume)
+        [ "${FORCE:-0}" != "1" ] || resume=()
+        if [ "$n_rows" -eq "$n_expected" ] && [ "$n_errors" -eq 0 ] && [ "${FORCE:-0}" != "1" ]; then
+            echo "Skipping: output already has all $n_expected responses ($output). Set FORCE=1 to rerun."
         else
             if ! python experiments/prompt.py \
                 --input-jsonl "$prompts" \
@@ -138,7 +138,7 @@ for m in $MODELS; do
                 --temperature $TEMPERATURE \
                 --max-tokens $MAX_TOKENS \
                 --max-thinking-tokens $MAX_THINKING_TOKENS \
-                --examples-per-write $EXAMPLES_PER_WRITE \
+                "${resume[@]}" \
                 --max-concurrent-requests $MAX_CONCURRENT_REQUESTS; then
                 problems+=("$m / $c: prompt.py failed")
                 continue
@@ -150,7 +150,7 @@ for m in $MODELS; do
             fi
         fi
         if [ "$n_errors" -eq "$n_expected" ]; then
-            problems+=("$m / $c: every request failed; not scored. Rerun with FORCE=1. See result.error in $output")
+            problems+=("$m / $c: every request failed; not scored. Rerun to retry. See result.error in $output")
             continue
         fi
         [ "$n_errors" -eq 0 ] || warnings+=("$m / $c: $n_errors of $n_expected requests failed (scored as wrong)")

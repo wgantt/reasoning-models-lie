@@ -4,10 +4,11 @@ import argparse
 import asyncio
 import json
 import logging
+import os
 import sys
 from pathlib import Path
 from tqdm.asyncio import tqdm_asyncio
-from typing import Dict, Any, Optional
+from typing import Dict, Any, List, Optional
 
 # Add parent directory to path to import reasoning_models_lie module
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -39,6 +40,51 @@ logging.basicConfig(
 LOGGER = logging.getLogger(__name__)
 
 
+# By default, give up on OpenRouter requests after this many seconds. Some providers
+# ignore max_tokens or stall, and OpenRouter keeps the connection open meanwhile.
+OPENROUTER_REQUEST_TIME_LIMIT = 1800
+
+
+def load_finished_results(
+    output_jsonl: str, prompts: List[Dict[str, Any]], model: str
+) -> Dict[str, Dict[str, Any]]:
+    """Load the successful results in an output file, by instance_id.
+
+    Leaves out failed requests, and results from another model or another prompt.
+    """
+    prompts_by_id = {p["instance_id"]: p for p in prompts}
+    finished = {}
+    if not os.path.exists(output_jsonl):
+        return finished
+    with open(output_jsonl, "r", encoding="utf-8") as f:
+        for line in f:
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError:  # the last run was interrupted mid-write
+                continue
+            prompt = prompts_by_id.get(row.get("instance_id"))
+            if (
+                prompt is not None
+                and "error" not in row["result"]
+                and row["result"]["metadata"]["model"] == model
+                and all(
+                    row.get(k) == prompt.get(k)
+                    for k in ("system_message", "user_message")
+                )
+            ):
+                finished[row["instance_id"]] = row
+    return finished
+
+
+def write_jsonl(path: str, rows: List[Dict[str, Any]]) -> None:
+    """Write a JSONL file, replacing any existing one only once it is complete."""
+    tmp_path = f"{path}.tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        for row in rows:
+            f.write(json.dumps(row) + "\n")
+    os.replace(tmp_path, path)
+
+
 async def process_prompts_async(
     input_jsonl: str,
     output_jsonl: str,
@@ -52,9 +98,10 @@ async def process_prompts_async(
     reasoning_summary: str = "auto",
     max_retries: int = 3,
     max_concurrent_requests: int = 10,
-    examples_per_write: int = 10,
     model_kwargs: Dict[str, Any] = {},
     base_url: Optional[str] = None,
+    request_time_limit: Optional[float] = None,
+    resume: bool = False,
 ) -> None:
     """
     Process prompts from a JSONL file asynchronously using ReasoningModelClient.
@@ -80,9 +127,12 @@ async def process_prompts_async(
         reasoning_summary: Reasoning summary length for OpenAI models
         max_retries: Maximum number of retries for rate limiting
         max_concurrent_requests: Maximum concurrent requests for async operations
-        examples_per_write: Number of examples to process before incrementally writing to file
         model_kwargs: Additional provider-specific parameters
         base_url: URL of the vLLM server (vllm client only)
+        request_time_limit: Seconds after which to give up on a request, including
+            retries (None: no limit)
+        resume: Keep the successful results already in output_jsonl, and process only
+            the other prompts
     """
     # Read input JSONL file
     LOGGER.info(f"Reading prompts from {input_jsonl}")
@@ -117,6 +167,9 @@ async def process_prompts_async(
         LOGGER.error(f"Error reading input file: {e}")
         raise
 
+    if len({p["instance_id"] for p in prompts}) != len(prompts):
+        raise ValueError(f"Duplicate instance_id in {input_jsonl}")
+
     if not prompts:
         LOGGER.warning("No valid prompts found in input file")
         return
@@ -139,6 +192,7 @@ async def process_prompts_async(
                 max_retries=max_retries,
                 max_concurrent_requests=max_concurrent_requests,
                 model_kwargs=model_kwargs,
+                request_time_limit=request_time_limit,
             )
         elif client_type == ClientType.OPENROUTER:
             assert isinstance(
@@ -152,6 +206,7 @@ async def process_prompts_async(
                 max_retries=max_retries,
                 max_concurrent_requests=max_concurrent_requests,
                 model_kwargs=model_kwargs,
+                request_time_limit=request_time_limit,
             )
         elif client_type == ClientType.VLLM:
             assert isinstance(
@@ -166,6 +221,7 @@ async def process_prompts_async(
                 max_retries=max_retries,
                 max_concurrent_requests=max_concurrent_requests,
                 model_kwargs=model_kwargs,
+                request_time_limit=request_time_limit,
             )
         else:
             assert isinstance(
@@ -182,24 +238,27 @@ async def process_prompts_async(
                 max_retries=max_retries,
                 max_concurrent_requests=max_concurrent_requests,
                 model_kwargs=model_kwargs,
+                request_time_limit=request_time_limit,
             )
     except Exception as e:
         LOGGER.error(f"Failed to initialize ReasoningModelClient: {e}")
         raise
 
-    # Process prompts asynchronously with incremental writing
+    # Process prompts asynchronously, writing each result as soon as it is ready
     LOGGER.info(
         f"Processing {len(prompts)} prompts with up to {max_concurrent_requests} concurrent requests"
     )
-    LOGGER.info(f"Writing results incrementally every {examples_per_write} examples")
 
-    # Prepare output file (create directory and initialize empty file)
+    # Prepare output file (create directory, and drop any results that won't be kept)
     output_path = Path(output_jsonl)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    # Initialize empty output file
-    with open(output_jsonl, "w", encoding="utf-8") as f:
-        pass  # Just create/truncate the file
+    results = (
+        load_finished_results(output_jsonl, prompts, model_type.value) if resume else {}
+    )
+    if resume:
+        LOGGER.info(f"Resuming: keeping {len(results)} finished results")
+    write_jsonl(output_jsonl, list(results.values()))
 
     async def process_single_prompt(prompt_data: Dict[str, Any]) -> Dict[str, Any]:
         """Process a single prompt and return the result with original data."""
@@ -228,36 +287,30 @@ async def process_prompts_async(
             output_data["result"] = {"error": str(e), "error_type": type(e).__name__}
             return output_data
 
-    # Process prompts in batches and write incrementally
-    total_processed = 0
-    for i in range(0, len(prompts), examples_per_write):
-        batch = prompts[i : i + examples_per_write]
+    # All requests are started together. The client limits how many run at once.
+    tasks = [
+        asyncio.create_task(process_single_prompt(prompt))
+        for prompt in prompts
+        if prompt["instance_id"] not in results
+    ]
+    n_errors = 0
+    try:
+        with open(output_jsonl, "a", encoding="utf-8") as f:
+            for task in tqdm_asyncio.as_completed(tasks):
+                result = await task
+                f.write(json.dumps(result) + "\n")
+                f.flush()
+                results[result["instance_id"]] = result
+                n_errors += "error" in result["result"]
+    finally:
+        for task in tasks:
+            task.cancel()
 
-        # Create tasks for this batch
-        tasks = [process_single_prompt(prompt) for prompt in batch]
-
-        # Execute batch tasks and gather results with progress bar
-        batch_results = await tqdm_asyncio.gather(
-            *tasks, desc=f"Batch {i//examples_per_write + 1}"
-        )
-
-        # Write batch results to output file (append mode)
-        try:
-            with open(output_jsonl, "a", encoding="utf-8") as f:
-                for result in batch_results:
-                    f.write(json.dumps(result) + "\n")
-
-            total_processed += len(batch_results)
-            LOGGER.info(
-                f"Wrote {len(batch_results)} results to {output_jsonl} ({total_processed}/{len(prompts)} total)"
-            )
-
-        except Exception as e:
-            LOGGER.error(f"Error writing batch results to output file: {e}")
-            raise
+    # Results were written in the order they finished: put them in the prompts' order
+    write_jsonl(output_jsonl, [results[p["instance_id"]] for p in prompts])
 
     LOGGER.info(
-        f"Successfully processed and wrote all {total_processed} results to {output_jsonl}"
+        f"Processed {len(tasks)} prompts ({n_errors} failed) and wrote {len(results)} results to {output_jsonl}"
     )
 
 
@@ -381,8 +434,21 @@ def main():
     parser.add_argument(
         "--examples-per-write",
         type=int,
-        default=20,
-        help="Number of examples to process before incrementally writing to output file. Default: 10",
+        default=None,
+        help="Has no effect: each result is written as soon as it is ready. Kept so that existing scripts still run",
+    )
+    parser.add_argument(
+        "--request-time-limit",
+        type=float,
+        default=None,
+        help="Seconds after which to give up on a request, including retries; 0 for no limit. "
+        f"Default: {OPENROUTER_REQUEST_TIME_LIMIT} for the openrouter client, otherwise no limit",
+    )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Keep the successful results already in the output file that are for the same model "
+        "and prompts, and run only the rest. Other settings, such as --max-tokens, are not compared",
     )
 
     # Logging level
@@ -446,6 +512,12 @@ def main():
 
     client_type = ClientType(args.client_type)
 
+    request_time_limit = args.request_time_limit
+    if request_time_limit is None and client_type == ClientType.OPENROUTER:
+        request_time_limit = OPENROUTER_REQUEST_TIME_LIMIT
+    elif request_time_limit == 0:
+        request_time_limit = None
+
     # Run the async function
     try:
         asyncio.run(
@@ -462,9 +534,10 @@ def main():
                 reasoning_summary=args.reasoning_summary,
                 max_retries=args.max_retries,
                 max_concurrent_requests=args.max_concurrent_requests,
-                examples_per_write=args.examples_per_write,
                 model_kwargs=model_kwargs,
                 base_url=args.base_url,
+                request_time_limit=request_time_limit,
+                resume=args.resume,
             )
         )
         LOGGER.info("Processing completed successfully")

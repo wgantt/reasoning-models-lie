@@ -16,6 +16,7 @@ from reasoning_models_lie.prompting.prompting_utils import (
     PromptingError,
     ResponseParsingError,
     ValidationError,
+    timed_request,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -48,6 +49,7 @@ class ReasoningModelClientTogether:
         max_retries: int = 3,
         max_concurrent_requests: int = 10,
         model_kwargs: Dict[str, Any] = {},
+        request_time_limit: Optional[float] = None,
     ):
         """
         Initialize the reasoning model client.
@@ -61,6 +63,7 @@ class ReasoningModelClientTogether:
             max_retries: Maximum number of retries for rate limiting
             max_concurrent_requests: Maximum concurrent requests for async operations
             model_kwargs: Additional provider-specific parameters
+            request_time_limit: Seconds after which to give up on a request (None: no limit)
 
         Raises:
             ValidationError: If invalid parameters are provided
@@ -92,6 +95,7 @@ class ReasoningModelClientTogether:
         # Retry configuration
         self.max_retries = max_retries
         self.max_concurrent_requests = max_concurrent_requests
+        self.request_time_limit = request_time_limit
 
         # Setup logger for retry operations
         self.logger = logging.getLogger(__name__)
@@ -188,12 +192,15 @@ class ReasoningModelClientTogether:
             # Get response from model with rate limiting
             try:
                 async with self._semaphore:
-                    response = await self.client.chat.completions.create(
-                        messages=messages,
-                        model=self.model_type.value,
-                        temperature=self.temperature,
-                        max_tokens=self.max_tokens,
-                        **self.model_kwargs,
+                    response, seconds = await timed_request(
+                        self.client.chat.completions.create(
+                            messages=messages,
+                            model=self.model_type.value,
+                            temperature=self.temperature,
+                            max_tokens=self.max_tokens,
+                            **self.model_kwargs,
+                        ),
+                        self.request_time_limit,
                     )
             except Exception as e:
                 LOGGER.error(f"API request failed: {e}")
@@ -212,6 +219,7 @@ class ReasoningModelClientTogether:
                     "metadata": {
                         "model": self.model_type.value,
                         "response_metadata": getattr(response, "response_metadata", {}),
+                        "request_seconds": seconds,
                     },
                 }
             except Exception as e:
