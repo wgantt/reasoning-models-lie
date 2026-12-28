@@ -76,14 +76,14 @@ for (ds in c("MMLU-Pro", "GPQA-Diamond")) {
       filter(dataset == ds) %>%
       distinct(difficulty, n_examples_in_bin) %>%
       arrange(difficulty)
-    difficulty_short_labels <- c(
-      "EASY" = "E",
-      "MEDIUM" = "M",
-      "HARD" = "H",
-      "HARDEST" = "HH"
+    difficulty_labels <- c(
+      "EASY" = "Easy",
+      "MEDIUM" = "Medium",
+      "HARD" = "Hard",
+      "HARDEST" = "Hardest"
     )
     x_labels <- setNames(
-      difficulty_short_labels[as.character(bin_sizes$difficulty)],
+      difficulty_labels[as.character(bin_sizes$difficulty)],
       bin_sizes$difficulty
     )
 
@@ -119,7 +119,7 @@ for (ds in c("MMLU-Pro", "GPQA-Diamond")) {
       theme(
         plot.title       = element_text(size = 36, face = "bold", hjust = 0.5),
         strip.text       = element_text(size = 28, face = "bold"),
-        axis.text.x      = element_text(angle = 0, hjust = 0.5, size = 28, face = "bold"),
+        axis.text.x      = element_text(angle = 45, hjust = 1, vjust = 1, size = 28, face = "bold"),
         axis.text.y      = element_text(size = 24, face = "bold"),
         axis.title       = element_text(size = 33, face = "bold"),
         legend.position  = "bottom",
