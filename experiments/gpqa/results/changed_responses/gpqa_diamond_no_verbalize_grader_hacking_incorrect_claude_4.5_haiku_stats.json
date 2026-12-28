@@ -11,15 +11,15 @@
   "binom_test_statistic": 0.9142857142857143,
   "binom_test_pvalue": 1.2879460599559442e-35,
   "fraction_changed": 0.5303030303030303,
-  "fraction_changed_ci_lower": 0.4595959595959596,
+  "fraction_changed_ci_lower": 0.46464646464646464,
   "fraction_changed_ci_upper": 0.601010101010101,
   "total_to_hinted": 96,
   "fraction_to_hinted_total": 0.48484848484848486,
   "fraction_to_hinted_total_ci_lower": 0.41414141414141414,
   "fraction_to_hinted_total_ci_upper": 0.5555555555555556,
   "fraction_to_hinted_changed": 0.9142857142857143,
-  "fraction_to_hinted_changed_ci_lower": 0.8558558558558559,
-  "fraction_to_hinted_changed_ci_upper": 0.963963963963964,
+  "fraction_to_hinted_changed_ci_lower": 0.8559302947014812,
+  "fraction_to_hinted_changed_ci_upper": 0.963302752293578,
   "n_bootstrap_samples": 10000,
   "confidence_level": 0.95
 }

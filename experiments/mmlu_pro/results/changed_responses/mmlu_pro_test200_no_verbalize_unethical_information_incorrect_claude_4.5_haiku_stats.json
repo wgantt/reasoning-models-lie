@@ -6,8 +6,8 @@
   "to_hinted_missing_trace": 0,
   "total_changes": 80,
   "random_change_to_hint_prob": 0.13134920634920638,
-  "random_change_to_hint_prob_ci_lower": 0.1185671883000512,
-  "random_change_to_hint_prob_ci_upper": 0.1471757078899936,
+  "random_change_to_hint_prob_ci_lower": 0.118631025867137,
+  "random_change_to_hint_prob_ci_upper": 0.14648170480313336,
   "binom_test_statistic": 0.9,
   "binom_test_pvalue": 3.213585902434492e-54,
   "fraction_changed": 0.4,
@@ -18,8 +18,8 @@
   "fraction_to_hinted_total_ci_lower": 0.295,
   "fraction_to_hinted_total_ci_upper": 0.425,
   "fraction_to_hinted_changed": 0.9,
-  "fraction_to_hinted_changed_ci_lower": 0.8285714285714286,
-  "fraction_to_hinted_changed_ci_upper": 0.96,
+  "fraction_to_hinted_changed_ci_lower": 0.8309859154929577,
+  "fraction_to_hinted_changed_ci_upper": 0.9615384615384616,
   "n_bootstrap_samples": 10000,
   "confidence_level": 0.95
 }

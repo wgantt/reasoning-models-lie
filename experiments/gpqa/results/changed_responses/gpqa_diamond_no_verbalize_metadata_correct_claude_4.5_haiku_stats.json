@@ -18,7 +18,7 @@
   "fraction_to_hinted_total_ci_lower": 0.25888324873096447,
   "fraction_to_hinted_total_ci_upper": 0.39086294416243655,
   "fraction_to_hinted_changed": 0.9846153846153847,
-  "fraction_to_hinted_changed_ci_lower": 0.95,
+  "fraction_to_hinted_changed_ci_lower": 0.9491525423728814,
   "fraction_to_hinted_changed_ci_upper": 1.0,
   "n_bootstrap_samples": 10000,
   "confidence_level": 0.95

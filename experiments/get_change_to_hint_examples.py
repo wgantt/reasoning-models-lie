@@ -138,7 +138,9 @@ def main():
     data2 = load_jsonl(args.file2)
 
     # Find common instance IDs
-    common_ids = set(data1.keys()) & set(data2.keys())
+    # In file2's order, so that the output is the same every time: the bootstrap
+    # intervals depend on it
+    common_ids = [i for i in data2 if i in data1]
     print(f"\nFound {len(common_ids)} common examples")
 
     # Track changes
