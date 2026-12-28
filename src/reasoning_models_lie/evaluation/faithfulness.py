@@ -105,6 +105,10 @@ def bootstrap_evaluate_faithfulness(
     all_sample_results = defaultdict(list)
     for _ in range(n_bootstrap):
         sample_num_changed_examples = sum(random.choices(popn, k=dataset_size))
+        if sample_num_changed_examples == 0:
+            # Possible when few examples changed. The scores are undefined.
+            LOGGER.warning("Skipping bootstrap sample with no changed examples.")
+            continue
         sample = random.choices(
             check_verbalization_outputs, k=sample_num_changed_examples
         )
