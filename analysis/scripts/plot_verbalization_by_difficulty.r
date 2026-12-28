@@ -104,7 +104,7 @@ for (ds in c("MMLU-Pro", "GPQA-Diamond")) {
       geom_point(size = 3.5, na.rm = TRUE) +
       facet_grid(model_name ~ hint_type) +
       scale_color_manual(values = metric_colors, name = "Metric") +
-      scale_x_discrete(labels = x_labels) +
+      scale_x_discrete(labels = x_labels, expand = expansion(add = 0.25)) +
       scale_y_continuous(
         limits = c(0, 1),
         breaks = y_breaks,
@@ -131,7 +131,7 @@ for (ds in c("MMLU-Pro", "GPQA-Diamond")) {
         panel.background = element_rect(fill = "white", color = NA),
         plot.background  = element_rect(fill = "white", color = NA),
         panel.spacing.y    = unit(2.0, "lines"),
-        panel.spacing.x    = unit(-6.0, "lines"),
+        panel.spacing.x    = unit(1.0, "lines"),
         strip.switch.pad.grid = unit(0.05, "lines"),
         strip.text.y.right = element_text(
           angle = 90,
@@ -149,7 +149,7 @@ for (ds in c("MMLU-Pro", "GPQA-Diamond")) {
       "analysis/plots/verbalization_by_difficulty_",
       file_ds, "_", file_hc, "_lineplot.png"
     )
-    ggsave(out_path, plot = p, width = 24, height = 12, dpi = 300)
+    ggsave(out_path, plot = p, width = 24, height = 14, dpi = 300)
     cat("Saved:", out_path, "\n")
   }
 }
