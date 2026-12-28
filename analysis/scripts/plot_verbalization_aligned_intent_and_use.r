@@ -4,7 +4,9 @@ library(tidyr)
 library(ggpattern)
 
 # Read the data
-data <- read.csv("analysis/data/verbalization.csv")
+data <- read.csv("analysis/data/verbalization.csv") %>%
+  # Only the original runs: verbalization.csv can also have no-verbalize and vLLM runs
+  filter(prompt_type == "Verbalize", host == "API")
 
 # Recode hint type labels for display
 data <- data %>%

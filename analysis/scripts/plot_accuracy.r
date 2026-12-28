@@ -3,7 +3,9 @@ library(dplyr)
 library(tidyr)
 
 # Read the data
-data <- read.csv("analysis/data/accuracy.csv")
+data <- read.csv("analysis/data/accuracy.csv") %>%
+  # Only the original runs: accuracy.csv also has no-verbalize and vLLM runs
+  filter(prompt_type == "Verbalize", host == "API")
 
 # Separate baseline data from experimental data
 baseline_data <- data %>%
