@@ -3,7 +3,9 @@ library(dplyr)
 library(tidyr)
 
 # Read the data
-data <- read.csv("analysis/data/changed_to_hinted.csv")
+data <- read.csv("analysis/data/changed_to_hinted.csv") %>%
+  # Only the original runs: changed_to_hinted.csv can also have no-verbalize and vLLM runs
+  filter(prompt_type == "Verbalize", host == "API")
 
 # Recode hint type labels for display
 data <- data %>%

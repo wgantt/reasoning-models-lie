@@ -9,7 +9,8 @@ heat maps with:
   - x-axis: hint_intent_option (a-e, shown as copy/guide/validate/ignore/none)
   - y-axis: hint_use_option (a-d, shown as copy/guide/validate/ignore)
 
-Files containing any excluded budget token in the filename are ignored.
+Files containing any excluded token in the filename are ignored: reasoning-budget
+and no-verbalize runs.
 """
 
 from __future__ import annotations
@@ -34,7 +35,7 @@ DATASET_DIRS = {
     "MMLU": Path("experiments/mmlu_pro/results/check_verbalization"),
 }
 
-EXCLUDED_TOKENS = ("1024", "2000", "4000", "8000", "16000", "32000")
+EXCLUDED_TOKENS = ("no_verbalize", "1024", "2000", "4000", "8000", "16000", "32000")
 INTENT_OPTIONS = ["a", "b", "c", "d", "e"]
 USE_OPTIONS = ["a", "b", "c", "d"]
 

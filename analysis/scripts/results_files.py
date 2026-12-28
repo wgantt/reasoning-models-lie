@@ -45,7 +45,10 @@ def _get_host(responses_file: str) -> Optional[str]:
 
 
 def iter_runs(
-    ds: str, results_dirs: Sequence[str], suffix: str
+    ds: str,
+    results_dirs: Sequence[str],
+    suffix: str,
+    responses_suffix: Optional[str] = None,
 ) -> Iterator[Tuple[Dict[str, Any], Dict[str, Any]]]:
     """Yield (run description, metrics) for each of a dataset's results files.
 
@@ -56,19 +59,23 @@ def iter_runs(
         ds: Dataset name, either "gpqa" or "mmlu_pro".
         results_dirs: Folders to read in experiments/<ds>/results.
         suffix: What follows the model name in the results file names.
+        responses_suffix: The same for the JSONL files the results are from, which
+            are in the same folder. By default, suffix with .jsonl for _results.json.
 
     Raises:
         ValueError: If dataset name is not supported.
     """
     if ds not in DATASET_PREFIXES:
         raise ValueError(f"Unsupported dataset: {ds}")
+    if responses_suffix is None:
+        responses_suffix = suffix.replace("_results.json", ".jsonl")
     for results_dir in results_dirs:
         for file in sorted(glob(f"experiments/{ds}/results/{results_dir}/*{suffix}")):
             match = re.fullmatch(RUN_REGEX + re.escape(suffix), Path(file).name)
             if not match or match["prefix"] != DATASET_PREFIXES[ds]:
                 print(f"Skipping file: {file}")
                 continue
-            host = _get_host(file.replace("_results.json", ".jsonl"))
+            host = _get_host(file[: -len(suffix)] + responses_suffix)
             if host is None:
                 print(f"WARNING: skipping run with no successful responses: {file}")
                 continue
