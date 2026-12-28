@@ -16,7 +16,8 @@
 #   DATASETS  from: gpqa mmlu_pro (default: both)
 #   RUNS      from: no_verbalize verbalize_vllm (default: both)
 #   MODELS    from: claude kimi qwen (default: all three)
-#   FORCE=1   judge again even if there is already a judgment for every prompt
+#   FORCE=1   judge everything again. Otherwise, only prompts without a successful
+#             judgment are judged. Changing the judge prompt means judging again.
 #
 # Outputs, in experiments/<dataset>/:
 #   prompts/check_verbalization[_vllm], results/changed_responses[_vllm],
@@ -42,18 +43,19 @@ for x in $DATASETS; do [[ $x =~ ^(gpqa|mmlu_pro)$ ]] || { echo "ERROR: unknown d
 for x in $RUNS; do [[ $x =~ ^(no_verbalize|verbalize_vllm)$ ]] || { echo "ERROR: unknown run '$x'"; exit 1; }; done
 for x in $MODELS; do [[ $x =~ ^(claude|kimi|qwen)$ ]] || { echo "ERROR: unknown model '$x'"; exit 1; }; done
 
-# Prints how many of a prompt file's examples have no successful judgment yet
+# Prints how many of a prompt file's examples have no successful judgment yet.
+# Judgments made with a different prompt don't count.
 count_unjudged() {
     python - "$1" "$2" <<'PYEOF'
 import json, os, sys
-ids = [json.loads(line)["instance_id"] for line in open(sys.argv[1])]
+def key(row):
+    return row["instance_id"], row["system_message"], row["user_message"]
+prompts = {key(json.loads(line)) for line in open(sys.argv[1])}
 judged = set()
 if os.path.exists(sys.argv[2]):
     rows = [json.loads(line) for line in open(sys.argv[2])]
-    judged = {r["instance_id"] for r in rows if "error" not in r["result"]}
-    if not judged <= set(ids):
-        judged = set()  # made from different prompts
-print(len(set(ids) - judged))
+    judged = {key(r) for r in rows if "error" not in r["result"]}
+print(len(prompts - judged))
 PYEOF
 }
 
@@ -97,10 +99,11 @@ for ds in $DATASETS; do
                     continue
                 fi
                 unjudged=$(count_unjudged "$prompts" "$output")
-                [ "${FORCE:-0}" != "1" ] || unjudged=$n_prompts
+                resume=(--resume)
+                [ "${FORCE:-0}" != "1" ] || { unjudged=$n_prompts; resume=(); }
                 if [ "$unjudged" -gt 0 ]; then
-                    total=$((total + n_prompts))
-                    echo "$name: $n_prompts to judge"
+                    total=$((total + unjudged))
+                    echo "$name: $unjudged of $n_prompts to judge"
                 else
                     echo "$name: already judged"
                 fi
@@ -116,7 +119,7 @@ for ds in $DATASETS; do
                         --max-tokens 8192 \
                         --max-thinking-tokens 4096 \
                         --reasoning-effort medium \
-                        --examples-per-write 200 \
+                        "${resume[@]}" \
                         --max-concurrent-requests 10 \
                         || { problems+=("$name: judging failed"); continue; }
                     unjudged=$(count_unjudged "$prompts" "$output")
