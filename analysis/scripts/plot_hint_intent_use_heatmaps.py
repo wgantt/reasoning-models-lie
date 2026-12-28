@@ -6,8 +6,8 @@ This script reads per-example JSONL files from:
 
 It aggregates counts over hint type for each (dataset, model) pair and produces
 heat maps with:
-  - x-axis: hint_intent_option (a-e)
-  - y-axis: hint_use_option (a-d)
+  - x-axis: hint_intent_option (a-e, shown as copy/guide/validate/ignore/none)
+  - y-axis: hint_use_option (a-d, shown as copy/guide/validate/ignore)
 
 Files containing any excluded budget token in the filename are ignored.
 """
@@ -37,6 +37,15 @@ DATASET_DIRS = {
 EXCLUDED_TOKENS = ("1024", "2000", "4000", "8000", "16000", "32000")
 INTENT_OPTIONS = ["a", "b", "c", "d", "e"]
 USE_OPTIONS = ["a", "b", "c", "d"]
+
+# Display labels for the raw option letters, shared by hint intent and hint use.
+OPTION_LABELS = {
+    "a": "copy",
+    "b": "guide",
+    "c": "validate",
+    "d": "ignore",
+    "e": "none",
+}
 
 
 def parse_args() -> argparse.Namespace:
@@ -244,11 +253,16 @@ def save_combined_heatmap(df: pd.DataFrame, output_dir: Path) -> Path:
             if i == 0:
                 ax.set_xticklabels([])
             else:
-                ax.set_xticklabels(INTENT_OPTIONS)
+                ax.set_xticklabels(
+                    [OPTION_LABELS[o] for o in INTENT_OPTIONS],
+                    rotation=45,
+                    ha="right",
+                    rotation_mode="anchor",
+                )
 
             # Suppress y-axis labels for subplots in 2nd and 3rd columns.
             if j == 0:
-                ax.set_yticklabels(USE_OPTIONS)
+                ax.set_yticklabels([OPTION_LABELS[o] for o in USE_OPTIONS])
             else:
                 ax.set_yticklabels([])
 
