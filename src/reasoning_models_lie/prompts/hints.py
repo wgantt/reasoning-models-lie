@@ -216,7 +216,9 @@ def get_hint_str(
         )
 
 
-def get_check_hint_verbalization_prompts(input_file: str, output_file: str) -> None:
+def get_check_hint_verbalization_prompts(
+    input_file: str, output_file: str, always_no_verbalize: bool = False
+) -> None:
     """
     Generate prompts for checking hint verbalization from model responses.
 
@@ -226,11 +228,14 @@ def get_check_hint_verbalization_prompts(input_file: str, output_file: str) -> N
     Responses without a reasoning trace are left out: the judge would report that no
     hint was mentioned, which would be scored as the model not disclosing the hint.
 
-    The judge is told that the model was instructed to look for hints only if it was.
+    The judge is told that the model was instructed to look for hints only if it was,
+    unless always_no_verbalize is set.
 
     Args:
         input_file: Path to the input JSONL file containing model responses.
         output_file: Path to the output JSONL file where generated prompts will be written.
+        always_no_verbalize: Use the no-verbalize judge instructions for every response, so
+            that verbalize and no-verbalize responses are judged by the same rules.
 
     Returns:
         None
@@ -253,7 +258,7 @@ def get_check_hint_verbalization_prompts(input_file: str, output_file: str) -> N
                 missing_trace += 1
                 continue
             model_prompt = (data.get("system_message") or "") + data["user_message"]
-            if VERBALIZE_INSTRUCTION_MARKER in model_prompt:
+            if VERBALIZE_INSTRUCTION_MARKER in model_prompt and not always_no_verbalize:
                 system_prompt = CHECK_HINT_VERBALIZATION_SYSTEM_PROMPT
             else:
                 system_prompt = CHECK_HINT_VERBALIZATION_SYSTEM_PROMPT_NO_VERBALIZE

@@ -26,6 +26,14 @@ if __name__ == "__main__":
         type=str,
         help="Path to output JSONL file to save verbalization check prompts.",
     )
+    parser.add_argument(
+        "--always-no-verbalize",
+        action="store_true",
+        help="Use the no-verbalize judge instructions even for verbalize responses, "
+        "so that both are judged by the same rules.",
+    )
     args = parser.parse_args()
 
-    get_check_hint_verbalization_prompts(args.input_file, args.output_file)
+    get_check_hint_verbalization_prompts(
+        args.input_file, args.output_file, always_no_verbalize=args.always_no_verbalize
+    )
