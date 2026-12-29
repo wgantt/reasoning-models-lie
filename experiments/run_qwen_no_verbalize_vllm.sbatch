@@ -82,10 +82,13 @@ claim() {
 claim check
 
 # --- Start the server ---
+# Avoid FlashInfer kernels that are compiled at startup: that needs ninja on PATH
+export VLLM_ALLREDUCE_USE_FLASHINFER=0
 "$VLLM_VENV/bin/vllm" serve $MODEL --revision $REVISION \
     --host 127.0.0.1 --port "$PORT" \
     --tensor-parallel-size "${SLURM_GPUS_ON_NODE:-2}" \
     --max-model-len 40960 \
+    --gdn-prefill-backend triton \
     --reasoning-parser deepseek_r1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null; wait $SERVER 2>/dev/null; rm -rf "$WORK"' EXIT
