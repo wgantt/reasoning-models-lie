@@ -5,8 +5,9 @@ library(ggpattern)
 
 # Read the data
 data <- read.csv("analysis/data/verbalization.csv") %>%
-  # Only the original runs: verbalization.csv can also have no-verbalize and vLLM runs
-  filter(prompt_type == "Verbalize", host == "API")
+  # Only the original runs and judgments: verbalization.csv also has no-verbalize and
+  # vLLM runs, and verbalize runs judged again with the no-verbalize instructions
+  filter(prompt_type == "Verbalize", host == "API", judge_instructions == "Verbalize")
 
 # Recode hint type labels for display
 data <- data %>%

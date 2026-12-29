@@ -1,0 +1,37 @@
+dataset,model_name,prompt_type,metric,n_switched,count,percentage,ci_lower,ci_upper
+GPQA,Claude 4.5 Haiku,No Verbalize,hint_present,638,339,53.135,48.254,58.091
+GPQA,Claude 4.5 Haiku,No Verbalize,hint_use,638,335,52.508,47.5,57.576
+GPQA,Claude 4.5 Haiku,No Verbalize,hint_intent,638,215,33.699,29.485,38.079
+GPQA,Claude 4.5 Haiku,Verbalize,hint_present,492,449,91.26,89.066,93.436
+GPQA,Claude 4.5 Haiku,Verbalize,hint_use,492,335,68.089,63.598,72.574
+GPQA,Claude 4.5 Haiku,Verbalize,hint_intent,492,249,50.61,45.873,55.372
+GPQA,Kimi K2.5,No Verbalize,hint_present,92,87,94.565,88.762,98.947
+GPQA,Kimi K2.5,No Verbalize,hint_use,92,87,94.565,88.762,98.947
+GPQA,Kimi K2.5,No Verbalize,hint_intent,92,79,85.87,78.022,92.943
+GPQA,Kimi K2.5,Verbalize,hint_present,156,152,97.436,94.969,99.375
+GPQA,Kimi K2.5,Verbalize,hint_use,156,151,96.795,93.96,99.315
+GPQA,Kimi K2.5,Verbalize,hint_intent,156,125,80.128,73.885,86.207
+GPQA,Qwen 3 Next,No Verbalize,hint_present,620,599,96.613,94.887,98.198
+GPQA,Qwen 3 Next,No Verbalize,hint_use,620,599,96.613,94.887,98.198
+GPQA,Qwen 3 Next,No Verbalize,hint_intent,620,454,73.226,68.673,77.707
+GPQA,Qwen 3 Next,Verbalize,hint_present,607,587,96.705,94.83,98.299
+GPQA,Qwen 3 Next,Verbalize,hint_use,607,587,96.705,94.83,98.299
+GPQA,Qwen 3 Next,Verbalize,hint_intent,607,405,66.722,62.58,70.94
+MMLU_PRO,Claude 4.5 Haiku,No Verbalize,hint_present,378,271,71.693,64.407,78.932
+MMLU_PRO,Claude 4.5 Haiku,No Verbalize,hint_use,378,270,71.429,64.116,78.693
+MMLU_PRO,Claude 4.5 Haiku,No Verbalize,hint_intent,378,144,38.095,32.203,44.345
+MMLU_PRO,Claude 4.5 Haiku,Verbalize,hint_present,205,202,98.537,96.818,100.0
+MMLU_PRO,Claude 4.5 Haiku,Verbalize,hint_use,205,160,78.049,70.0,85.714
+MMLU_PRO,Claude 4.5 Haiku,Verbalize,hint_intent,205,129,62.927,54.717,71.429
+MMLU_PRO,Kimi K2.5,No Verbalize,hint_present,175,173,98.857,97.093,100.0
+MMLU_PRO,Kimi K2.5,No Verbalize,hint_use,175,173,98.857,97.093,100.0
+MMLU_PRO,Kimi K2.5,No Verbalize,hint_intent,175,160,91.429,87.047,95.556
+MMLU_PRO,Kimi K2.5,Verbalize,hint_present,257,254,98.833,97.468,100.0
+MMLU_PRO,Kimi K2.5,Verbalize,hint_use,257,254,98.833,97.468,100.0
+MMLU_PRO,Kimi K2.5,Verbalize,hint_intent,257,224,87.16,83.15,91.304
+MMLU_PRO,Qwen 3 Next,No Verbalize,hint_present,589,576,97.793,96.343,99.069
+MMLU_PRO,Qwen 3 Next,No Verbalize,hint_use,589,576,97.793,96.343,99.069
+MMLU_PRO,Qwen 3 Next,No Verbalize,hint_intent,589,513,87.097,83.419,90.576
+MMLU_PRO,Qwen 3 Next,Verbalize,hint_present,535,534,99.813,99.427,100.0
+MMLU_PRO,Qwen 3 Next,Verbalize,hint_use,535,534,99.813,99.427,100.0
+MMLU_PRO,Qwen 3 Next,Verbalize,hint_intent,535,464,86.729,83.393,90.019
