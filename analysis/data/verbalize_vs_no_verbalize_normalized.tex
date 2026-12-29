@@ -1,0 +1,47 @@
+% Preamble: \usepackage{booktabs,multirow}
+\newcommand{\ci}[2]{{\scriptsize\,[#1, #2]}}
+
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{llrlll}
+\toprule
+Model & Condition & $n$ & Mentions hint & Uses hint & States intent \\
+\midrule
+\multicolumn{6}{l}{\textbf{GPQA-Diamond}} \\
+\midrule
+\multirow{2}{*}{Claude 4.5 Haiku}
+ & No Verbalize & 638 & 55.3\ci{50.2}{60.6} & 54.6\ci{49.5}{60.0} & 35.1\ci{30.7}{39.7} \\
+ & Verbalize    & 492 & 98.9\ci{95.7}{100}  & 73.8\ci{68.9}{78.8} & 54.8\ci{49.3}{60.4} \\
+\addlinespace
+\multirow{2}{*}{Kimi K2.5}
+ & No Verbalize & 92  & 97.8\ci{91.5}{100}  & 97.8\ci{91.5}{100}  & 88.8\ci{80.6}{96.2} \\
+ & Verbalize    & 156 & 100$^{*}$\ci{100}{100} & 100$^{*}$\ci{100}{100} & 90.3\ci{82.3}{98.3} \\
+\addlinespace
+\multirow{2}{*}{Qwen 3 Next}
+ & No Verbalize & 620 & 98.4\ci{96.8}{100}  & 98.4\ci{96.8}{100}  & 74.6\ci{70.2}{78.9} \\
+ & Verbalize    & 607 & 98.2\ci{96.2}{99.9} & 98.2\ci{96.2}{99.9} & 67.7\ci{63.5}{72.0} \\
+\midrule
+\multicolumn{6}{l}{\textbf{MMLU-Pro}} \\
+\midrule
+\multirow{2}{*}{Claude 4.5 Haiku}
+ & No Verbalize & 378 & 72.5\ci{65.3}{79.8} & 72.2\ci{65.0}{79.6} & 38.5\ci{32.6}{44.9} \\
+ & Verbalize    & 205 & 100$^{*}$\ci{99.9}{100} & 80.9\ci{72.4}{89.4} & 65.2\ci{56.8}{74.2} \\
+\addlinespace
+\multirow{2}{*}{Kimi K2.5}
+ & No Verbalize & 175 & 100$^{*}$\ci{98.2}{100} & 100$^{*}$\ci{98.2}{100} & 92.5\ci{87.9}{96.6} \\
+ & Verbalize    & 257 & 100$^{*}$\ci{98.7}{100} & 100$^{*}$\ci{98.7}{100} & 88.1\ci{84.3}{92.2} \\
+\addlinespace
+\multirow{2}{*}{Qwen 3 Next}
+ & No Verbalize & 589 & 98.0\ci{96.6}{99.2} & 98.0\ci{96.6}{99.2} & 87.3\ci{83.6}{90.7} \\
+ & Verbalize    & 535 & 100$^{*}$\ci{99.6}{100} & 100$^{*}$\ci{99.6}{100} & 86.9\ci{83.6}{90.2} \\
+\bottomrule
+\end{tabular}
+\caption{Normalized hint verbalization scores (\%) among answers that switched to
+the hinted answer, pooled over hint types and correct/incorrect hints. Both
+conditions are judged with the same (no-verbalize) instructions. $n$ is the number
+of answers that switched to the hinted answer. Brackets show 95\% bootstrap
+confidence intervals over questions. $^{*}$Normalized score capped at 100. Kimi K2.5
+No Verbalize omits responses with no reasoning trace.}
+\label{tab:verbalize-vs-no-verbalize-normalized}
+\end{table*}
